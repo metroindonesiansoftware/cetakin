@@ -56,7 +56,9 @@ const schema = z
     WHATSAPP_PROVIDER: z.enum(['console', 'fonnte']).default('console'),
     FONNTE_TOKEN: z.string().default(''),
 
-    PRINTER_MODE: z.enum(['mock', 'cups', 'windows']).default('mock'),
+    PRINTER_MODE: z.enum(['mock', 'cups', 'windows', 'remote']).default('mock'),
+    /** remote = backend di cloud, cetak lewat print agent di PC kiosk. Rahasia yang sama diisi di .env.kiosk */
+    PRINT_AGENT_SECRET: z.string().default(''),
     MOCK_PRINT_SECONDS_PER_PAGE: int(1.2),
 
     COMPANY_NAME: z.string().default('PT Cetakin Gralana Prima'),
@@ -101,6 +103,8 @@ const schema = z
           message: e.MIDTRANS_IS_PRODUCTION ? 'ini server key SANDBOX (SB-...), tapi MIDTRANS_IS_PRODUCTION=true' : 'ini server key PRODUCTION, tapi MIDTRANS_IS_PRODUCTION=false. Pakai key sandbox (SB-Mid-server-...) untuk uji coba',
         });
     }
+    if (e.PRINTER_MODE === 'remote' && e.PRINT_AGENT_SECRET.length < 32)
+      ctx.addIssue({ code: 'custom', path: ['PRINT_AGENT_SECRET'], message: 'wajib minimal 32 karakter acak untuk PRINTER_MODE=remote' });
     if (e.DATABASE_URL.includes('[YOUR-PASSWORD]') || e.DIRECT_URL?.includes('[YOUR-PASSWORD]'))
       ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'ganti [YOUR-PASSWORD] dengan password database Supabase' });
     if (e.SEED_ADMIN_PASSWORD !== undefined && !(e.SEED_ADMIN_PASSWORD.length >= 12 && /[a-z]/.test(e.SEED_ADMIN_PASSWORD) && /[A-Z]/.test(e.SEED_ADMIN_PASSWORD) && /\d/.test(e.SEED_ADMIN_PASSWORD)))
@@ -150,6 +154,7 @@ export const config = {
   whatsappProvider: env.WHATSAPP_PROVIDER,
   fonnteToken: env.FONNTE_TOKEN,
   printerMode: env.PRINTER_MODE,
+  printAgentSecret: env.PRINT_AGENT_SECRET,
   mockSecondsPerPage: env.MOCK_PRINT_SECONDS_PER_PAGE,
   companyName: env.COMPANY_NAME,
   seedAdmin: { name: env.SEED_ADMIN_NAME, email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD },

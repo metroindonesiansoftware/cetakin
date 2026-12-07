@@ -1,4 +1,5 @@
-# Setup PC kiosk Windows: install software, siapkan server/.env, build, uji printer, autostart.
+# Setup PC kiosk Windows (backend di Render, frontend di Cloudflare Pages):
+# install software, isi .env.kiosk, build print agent, uji printer, autostart.
 # Jalankan lewat setup-kiosk.bat. Aman dijalankan ulang (mis. setelah git pull untuk build ulang).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -18,41 +19,39 @@ if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
 }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Install-App 'OpenJS.NodeJS.LTS' 'Node.js' } else { Write-Host "Node.js sudah ada ($(node -v))" }
 if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) { Install-App 'Cloudflare.cloudflared' 'cloudflared' } else { Write-Host 'cloudflared sudah ada' }
-$soffice = @("$env:ProgramFiles\LibreOffice\program\soffice.exe", "${env:ProgramFiles(x86)}\LibreOffice\program\soffice.exe") | Where-Object { Test-Path $_ }
-if (-not $soffice) { Install-App 'TheDocumentFoundation.LibreOffice' 'LibreOffice (untuk cetak DOCX)' } else { Write-Host 'LibreOffice sudah ada' }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js belum terbaca. Tutup jendela ini lalu jalankan setup-kiosk.bat sekali lagi.' }
 
-Step '2/6 Konfigurasi server/.env'
-$envFile = Join-Path $root 'server\.env'
-if (-not (Test-Path $envFile)) {
-  Copy-Item (Join-Path $root 'server\.env.example') $envFile
-  Write-Host 'server/.env dibuat dari contoh. Isi DATABASE_URL, DIRECT_URL, JWT_SECRET, KIOSK_KEY_PEPPER, simpan, lalu jalankan setup-kiosk.bat lagi.' -ForegroundColor Yellow
-  Start-Process notepad $envFile
-  exit 1
+Step '2/6 Konfigurasi .env.kiosk'
+$envFile = Join-Path $root '.env.kiosk'
+if (-not (Test-Path $envFile)) { Copy-Item (Join-Path $root '.env.kiosk.example') $envFile }
+$ask = @(
+  @('BACKEND_URL', 'Alamat backend Render (mis. https://cetakin-api.onrender.com)'),
+  @('KIOSK_URL', 'Alamat frontend Cloudflare Pages (mis. https://cetakin.pages.dev)'),
+  @('PRINT_AGENT_SECRET', 'PRINT_AGENT_SECRET (salin dari Render -> Environment)')
+)
+foreach ($a in $ask) {
+  $current = Get-EnvValue $envFile $a[0]
+  $isExample = $current -in @('', 'https://cetakin-api.onrender.com', 'https://cetakin.pages.dev')
+  $prompt = if ($isExample) { $a[1] } else { "$($a[1]) [Enter = tetap $(if ($a[0] -eq 'PRINT_AGENT_SECRET') { '(tersimpan)' } else { $current })]" }
+  $v = (Read-Host $prompt).Trim()
+  if ($v) { Set-EnvValue $envFile $a[0] $v.TrimEnd('/') }
+  elseif ($isExample) { throw "$($a[0]) wajib diisi. Jalankan setup-kiosk.bat lagi." }
 }
-Set-EnvValue $envFile 'NODE_ENV' 'production'
-Set-EnvValue $envFile 'TRUST_PROXY' '1'
-Set-EnvValue $envFile 'PRINTER_MODE' 'windows'
-if ((Get-EnvValue $envFile 'DATA_DIR') -in @('', '/data')) { Set-EnvValue $envFile 'DATA_DIR' './data' }
-if ((Get-EnvValue $envFile 'PAYMENT_PROVIDER' 'mock') -eq 'mock' -and (Get-EnvValue $envFile 'ALLOW_MOCK_PAYMENT') -ne 'true') {
-  Set-EnvValue $envFile 'ALLOW_MOCK_PAYMENT' 'true'
-  Write-Host 'PERHATIAN: pembayaran masih SIMULASI (ALLOW_MOCK_PAYMENT=true). Ganti ke Midtrans sebelum operasi nyata.' -ForegroundColor Yellow
-}
-Write-Host 'NODE_ENV=production, TRUST_PROXY=1, PRINTER_MODE=windows'
+if ((Get-EnvValue $envFile 'PRINT_AGENT_SECRET').Length -lt 32) { throw 'PRINT_AGENT_SECRET terlalu pendek. Salin persis dari Render.' }
 
 Step '3/6 Install dependency (npm install)'
 npm install
 if ($LASTEXITCODE -ne 0) { throw 'npm install gagal' }
 
-Step '4/6 Build'
-npm run build
+Step '4/6 Build print agent'
+npm run build -w server
 if ($LASTEXITCODE -ne 0) { throw 'Build gagal' }
 
 Step '5/6 Uji printer'
-Write-Host 'Pastikan printer sudah terpasang dan dijadikan printer DEFAULT di Windows.'
+Write-Host 'Pastikan printer sudah terpasang, bisa Print Test Page dari Windows, dan dijadikan printer DEFAULT.'
 if ((Read-Host 'Cetak 1 halaman uji sekarang? (y/n)') -eq 'y') {
-  npm run printer:test -w server -- 1
-  if ($LASTEXITCODE -ne 0) { Write-Host 'Uji printer gagal. Cek driver / printer default, lalu coba: npm run printer:test -w server -- 1' -ForegroundColor Yellow }
+  node --env-file=.env.kiosk server\dist\print-agent.js --test
+  if ($LASTEXITCODE -ne 0) { Write-Host 'Uji printer gagal. Cek driver / printer default.' -ForegroundColor Yellow }
 }
 
 Step '6/6 Autostart & daya'

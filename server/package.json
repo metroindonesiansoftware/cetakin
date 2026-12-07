@@ -11,7 +11,8 @@
     "db:seed": "tsx --env-file-if-exists=.env src/seed.ts",
     "admin:reset-password": "tsx --env-file-if-exists=.env src/reset-password.ts",
     "printer:test": "tsx --env-file-if-exists=.env src/printer-test.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "print-agent": "node --env-file-if-exists=../.env.kiosk dist/print-agent.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

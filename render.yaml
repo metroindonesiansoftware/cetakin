@@ -1,0 +1,55 @@
+# Render Blueprint: backend Cetakin (Dashboard Render → New → Blueprint → pilih repo ini).
+# Frontend di Cloudflare Pages, printer lewat print agent di PC kiosk (PRINTER_MODE=remote).
+# Nilai "sync: false" diisi sendiri di dashboard saat pertama membuat service.
+services:
+  - type: web
+    name: cetakin-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # free: tidur setelah 15 menit tanpa akses (layar kiosk yang menyala membuatnya tetap bangun) dan disk tidak permanen.
+    # Naikkan ke starter bila RAM 512 MB kurang untuk konversi DOCX (LibreOffice) atau ingin file tidak hilang saat restart.
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Alamat Cloudflare Pages (QR upload & link pembayaran mengarah ke sini), mis. https://cetakin.pages.dev
+      - key: PUBLIC_URL
+        sync: false
+      # Pengunjung → Pages Function → Cloudflare → Render: alamat paling kiri X-Forwarded-For diisi oleh Pages Function
+      - key: TRUST_PROXY
+        value: "3"
+      - key: TIMEZONE
+        value: Asia/Jakarta
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      # Salin dari server/.env lama agar login admin & kunci kiosk yang ada tetap berlaku
+      - key: JWT_SECRET
+        sync: false
+      - key: KIOSK_KEY_PEPPER
+        sync: false
+      - key: PRINTER_MODE
+        value: remote
+      # Dibuat otomatis oleh Render. Salin nilainya ke PRINT_AGENT_SECRET di .env.kiosk (PC kiosk)
+      - key: PRINT_AGENT_SECRET
+        generateValue: true
+      - key: PAYMENT_PROVIDER
+        value: mock
+      # Hapus dan isi MIDTRANS_* saat pembayaran sungguhan aktif
+      - key: ALLOW_MOCK_PAYMENT
+        value: "true"
+      - key: MIDTRANS_SERVER_KEY
+        sync: false
+      - key: MIDTRANS_IS_PRODUCTION
+        value: "false"
+      - key: WHATSAPP_PROVIDER
+        value: console
+      - key: KIOSK_CODE
+        value: CTK-A01
+      - key: KIOSK_REQUIRE_KEY
+        value: "false"

@@ -8,7 +8,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { config } from './config.js';
-import { PrinterError, psStderr, sendToPrinter, winError } from './services/printer.js';
+import { PrinterError, sendToPrinter } from './services/printer.js';
+import { psStderr, winError } from './services/winprint.js';
 import type { DocumentRow, KioskRow } from './types.js';
 
 assert.equal(winError('Normal', ''), null);

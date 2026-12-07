@@ -27,6 +27,8 @@ import { kioskRouter } from './routes/kiosk.js';
 import { mobileRouter } from './routes/mobile.js';
 import { paymentRouter } from './routes/payment.js';
 import { enqueuePrint, pollPendingPayments, sweep } from './services/orders.js';
+import { setPrintAgentUrl } from './services/printer.js';
+import { sameSecret } from './services/winprint.js';
 
 await migrate(() => {});
 if (!(await all('SELECT id FROM admin_users LIMIT 1')).length) {
@@ -99,6 +101,16 @@ app.use('/api', (_req, res, next) => {
 app.get('/api/health', async (_req, res) => {
   const ok = await pool.query('SELECT 1').then(() => true).catch(() => false);
   res.status(ok ? 200 : 503).json({ ok });
+});
+
+// Print agent di PC kiosk melaporkan alamat Cloudflare Tunnel-nya tiap menit (PRINTER_MODE=remote)
+app.post('/api/print-agent', (req, res) => {
+  if (config.printerMode !== 'remote' || !sameSecret(req.headers.authorization ?? '', `Bearer ${config.printAgentSecret}`))
+    return res.status(401).json({ error: 'Rahasia print agent salah' });
+  const url = String(req.body?.url ?? '');
+  if (!/^https:\/\/[\w.-]+(:\d+)?\/?$/.test(url)) return res.status(400).json({ error: 'url harus https://host' });
+  setPrintAgentUrl(url);
+  res.json({ ok: true });
 });
 
 app.use('/api', kioskRouter);

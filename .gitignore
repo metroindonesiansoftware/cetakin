@@ -20,6 +20,7 @@ web/dist/
 .env
 .env.*
 !.env.example
+!.env.kiosk.example
 
 # ---------------------------------------------------------------
 # Database SQLite & file upload pelanggan (data pribadi!)
